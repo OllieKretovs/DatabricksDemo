@@ -1,5 +1,29 @@
 {
   "private": true,
+  "retoolMetadata": {
+    "mcpToolMaps": {
+      "fb7ede8f-0dd1-46fd-94f2-5c62b13ae578": {
+        "querySpace01f1c64cfcd11121825870122686c346": {
+          "toolName": "query_space_01f1c64cfcd11121825870122686c346",
+          "readOnlyHint": true
+        },
+        "pollResponse01f1c64cfcd11121825870122686c346": {
+          "toolName": "poll_response_01f1c64cfcd11121825870122686c346",
+          "readOnlyHint": true
+        }
+      },
+      "381a42d9-1f77-44ca-ab43-34607a10625c": {
+        "querySpace01f1c64bbbd219fa9dccf39e0f653159": {
+          "toolName": "query_space_01f1c64bbbd219fa9dccf39e0f653159",
+          "readOnlyHint": true
+        },
+        "pollResponse01f1c64bbbd219fa9dccf39e0f653159": {
+          "toolName": "poll_response_01f1c64bbbd219fa9dccf39e0f653159",
+          "readOnlyHint": true
+        }
+      }
+    }
+  },
   "retool": {
     "app": {
       "uuid": "cbcc3302-c6f0-11f1-9643-079ca2566edf",
@@ -52,33 +76,27 @@
             "displayName": "Lakehouse",
             "type": "databricks"
           }
+        ],
+        "/backend/user.d.ts": [],
+        "/backend/users/getUsers.ts": [
+          {
+            "name": "d34a9e54-db77-4714-877f-d069e619a994",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/users/saveUser.ts": [
+          {
+            "name": "d34a9e54-db77-4714-877f-d069e619a994",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
         ]
       },
       "appIdentifier": "metadata-explorer-dashboard"
     }
   },
-  "retoolMetadata": {
-    "mcpToolMaps": {
-      "fb7ede8f-0dd1-46fd-94f2-5c62b13ae578": {
-        "querySpace01f1c64cfcd11121825870122686c346": {
-          "toolName": "query_space_01f1c64cfcd11121825870122686c346",
-          "readOnlyHint": true
-        },
-        "pollResponse01f1c64cfcd11121825870122686c346": {
-          "toolName": "poll_response_01f1c64cfcd11121825870122686c346",
-          "readOnlyHint": true
-        }
-      },
-      "381a42d9-1f77-44ca-ab43-34607a10625c": {
-        "querySpace01f1c64bbbd219fa9dccf39e0f653159": {
-          "toolName": "query_space_01f1c64bbbd219fa9dccf39e0f653159",
-          "readOnlyHint": true
-        },
-        "pollResponse01f1c64bbbd219fa9dccf39e0f653159": {
-          "toolName": "poll_response_01f1c64bbbd219fa9dccf39e0f653159",
-          "readOnlyHint": true
-        }
-      }
-    }
+  "devDependencies": {
+    "vitest": "4.1.9"
   }
 }

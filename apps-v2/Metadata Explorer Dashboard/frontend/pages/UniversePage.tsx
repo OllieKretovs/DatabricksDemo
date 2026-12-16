@@ -20,6 +20,7 @@ import {
   Waypoints,
   X,
 } from 'lucide-react'
+import UserDetailsDialog from './ui/UserDetailsDialog'
 import { useAskGenie, useGetUniverse, usePopulateLakebase, usePopulateLakehouse } from '../hooks/backend/metadata'
 import { Alert, AlertDescription, AlertTitle } from '../lib/shadcn/alert'
 import {
@@ -219,7 +220,7 @@ export default function UniversePage() {
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       <header className="z-30 flex h-16 items-center justify-between border-b bg-background/90 px-4 backdrop-blur-xl md:px-6">
         <div className="flex items-center gap-3"><div className="grid h-9 w-9 place-items-center rounded-xl bg-primary text-primary-foreground shadow-lg shadow-primary/20"><Layers3 className="h-5 w-5" /></div><div><p className="font-semibold tracking-tight">Metadata Intelligence Explorer</p><p className="text-[11px] text-muted-foreground">Northstar Industries · operational knowledge graph</p></div></div>
-        <div className="flex items-center gap-2"><ResourceStatus>4 resources live</ResourceStatus><Badge variant="secondary" className="hidden sm:inline-flex">Production</Badge></div>
+        <div className="flex items-center gap-2"><UserDetailsDialog /><ResourceStatus>4 resources live</ResourceStatus><Badge variant="secondary" className="hidden sm:inline-flex">Production</Badge></div>
       </header>
 
       <main className="relative flex-1 overflow-hidden">
