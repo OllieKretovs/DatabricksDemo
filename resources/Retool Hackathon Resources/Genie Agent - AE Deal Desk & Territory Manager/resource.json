@@ -1,0 +1,34 @@
+{
+  "type": "mcp",
+  "host": null,
+  "port": null,
+  "databaseName": null,
+  "databaseUsername": null,
+  "databasePassword": null,
+  "description": "This Agent helps Account Executives and sales leaders manage territory performance, track pipeline and quota attainment, and prioritise the next best actions on accounts and deals.",
+  "outboundRegion": null,
+  "ssl": null,
+  "editPrivilege": null,
+  "options": {
+    "serverURL": "https://emerging-emea-hackathons.cloud.databricks.com/api/2.0/mcp/genie/01f1c64bbbd219fa9dccf39e0f653159",
+    "oauth2_flow": "authorization_code_pkce",
+    "bearer_token": "",
+    "oauth2_prompt": "NO_PROMPT",
+    "authentication": "bearer",
+    "oauth2_callback_url": "OAUTH2_CALLBACK_URL",
+    "oauth2_share_user_credentials": false,
+    "verify_session_action_enabled": false
+  },
+  "environment": "production",
+  "dynamicallyQueryable": false,
+  "uuid": "381a42d9-1f77-44ca-ab43-34607a10625c",
+  "toolscriptVersion": "1.0.0",
+  "sfSymbols": [
+    "genieAgentAeDealDeskMcp",
+    "genieAgentAeDealDeskMcpPat",
+    "genieAgentAeDealDeskTerritoryManager",
+    "genieAgentAeDealDeskTerritoryManagerMcpPat",
+    "retoolHackGenieMcpAeDealDesk",
+    "retoolHackGenieOneMcpSpBearer"
+  ]
+}
