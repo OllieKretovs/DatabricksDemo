@@ -1,0 +1,29 @@
+{
+  "type": "mcp",
+  "host": null,
+  "port": null,
+  "databaseName": null,
+  "databaseUsername": null,
+  "databasePassword": null,
+  "description": "Ask anything about your accounts: health, risks, what to do next, who to call, and how your territory is performing.",
+  "outboundRegion": null,
+  "ssl": null,
+  "editPrivilege": null,
+  "options": {
+    "serverURL": "https://emerging-emea-hackathons.cloud.databricks.com/api/2.0/mcp/genie/01f1c64cfcd11121825870122686c346",
+    "oauth2_flow": "authorization_code_pkce",
+    "bearer_token": "",
+    "authentication": "bearer",
+    "oauth2_callback_url": "OAUTH2_CALLBACK_URL"
+  },
+  "environment": "production",
+  "dynamicallyQueryable": false,
+  "uuid": "fb7ede8f-0dd1-46fd-94f2-5c62b13ae578",
+  "toolscriptVersion": "1.0.0",
+  "sfSymbols": [
+    "genieAgentAccount360",
+    "genieAgentAccountHealth360McpPat",
+    "genieAgentAccountHealthMcp",
+    "genieAgentAccountHealthMcpPat"
+  ]
+}
