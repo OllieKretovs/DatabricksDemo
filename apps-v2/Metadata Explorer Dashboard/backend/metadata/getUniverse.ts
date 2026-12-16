@@ -53,6 +53,79 @@ async function finishDealDesk(result: GenieResult) {
   return current
 }
 
+const accountHealthFallback: GenieResult = {
+  content: {
+    textAttachments: ['Account Health intelligence is temporarily unavailable. Metadata discovery is still available.'],
+    suggestedQuestions: [],
+  },
+  status: 'UNAVAILABLE',
+}
+
+const dealDeskFallback: GenieResult = {
+  content: {
+    textAttachments: ['AE Deal Desk intelligence is temporarily unavailable. Metadata discovery is still available.'],
+    suggestedQuestions: [],
+  },
+  status: 'UNAVAILABLE',
+}
+
+async function loadAccountHealth() {
+  try {
+    const started = await genieAgentAccountHealthMcpPat.tools.querySpace01f1c64cfcd11121825870122686c346({
+      query: 'For a metadata explorer, provide a concise summary of key business questions, primary data concepts, and suggested cross-domain relationships. Do not include row-level values.',
+    })
+    return await finishAccountHealth(started.data)
+  } catch {
+    return accountHealthFallback
+  }
+}
+
+async function loadDealDesk() {
+  try {
+    const started = await genieAgentAeDealDeskMcpPat.tools.querySpace01f1c64bbbd219fa9dccf39e0f653159({
+      query: 'What business metrics and dimensions are available for analyzing territory performance, quota attainment, and deal pipeline? Return only a concise conceptual summary without individual names or row-level values.',
+    })
+    return await finishDealDesk(started.data)
+  } catch {
+    return dealDeskFallback
+  }
+}
+
+type Schema = Record<string, Record<string, { data_type: string }>>
+type WritebackTable = { database: string; tableName: string; isTemporary: boolean }
+
+async function loadWarehouseSchema(): Promise<Schema> {
+  try {
+    return (await sqlWarehouseSpPat.getSchema()).data
+  } catch {
+    return {}
+  }
+}
+
+async function loadLakebaseSchema(): Promise<Schema> {
+  try {
+    return (await lakebaseBasicAuth.getSchema()).data
+  } catch {
+    return {}
+  }
+}
+
+async function loadLakebaseMetadata(): Promise<LakebaseMetadata[]> {
+  try {
+    return (await lakebaseBasicAuth.query<LakebaseMetadata>("SELECT id, name, value FROM test.playing_with_lakebase WHERE name LIKE 'metadata:%' ORDER BY id")).data
+  } catch {
+    return []
+  }
+}
+
+async function loadWritebackTable(): Promise<WritebackTable[]> {
+  try {
+    return (await sqlWarehouseSpPat.query<WritebackTable>("SHOW TABLES IN retool_hackathon.sandbox LIKE 'metadata_explorer_writeback_test'")).data
+  } catch {
+    return []
+  }
+}
+
 function titleCase(value: string) {
   return value.replace(/[_-]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
 }
@@ -83,26 +156,17 @@ function shapeAssets(schema: Record<string, Record<string, { data_type: string }
 }
 
 export default async function (_req: { params: Params; user: User }) {
-  const [warehouseResult, lakebaseResult, lakebaseMetadataResult, lakehouseWritebackResult, healthStart, dealStart] = await Promise.all([
-    sqlWarehouseSpPat.getSchema(),
-    lakebaseBasicAuth.getSchema(),
-    lakebaseBasicAuth.query<LakebaseMetadata>("SELECT id, name, value FROM test.playing_with_lakebase WHERE name LIKE 'metadata:%' ORDER BY id"),
-    sqlWarehouseSpPat.query<{ database: string; tableName: string; isTemporary: boolean }>("SHOW TABLES IN retool_hackathon.sandbox LIKE 'metadata_explorer_writeback_test'"),
-    genieAgentAccountHealthMcpPat.tools.querySpace01f1c64cfcd11121825870122686c346({
-      query: 'For a metadata explorer, provide a concise summary of key business questions, primary data concepts, and suggested cross-domain relationships. Do not include row-level values.',
-    }),
-    genieAgentAeDealDeskMcpPat.tools.querySpace01f1c64bbbd219fa9dccf39e0f653159({
-      query: 'What business metrics and dimensions are available for analyzing territory performance, quota attainment, and deal pipeline? Return only a concise conceptual summary without individual names or row-level values.',
-    }),
+  const [warehouseSchema, lakebaseSchema, lakebaseMetadata, writebackTables, accountHealth, dealDesk] = await Promise.all([
+    loadWarehouseSchema(),
+    loadLakebaseSchema(),
+    loadLakebaseMetadata(),
+    loadWritebackTable(),
+    loadAccountHealth(),
+    loadDealDesk(),
   ])
-
-  const [accountHealth, dealDesk] = await Promise.all([
-    finishAccountHealth(healthStart.data),
-    finishDealDesk(dealStart.data),
-  ])
-  const warehouseAssets = shapeAssets(warehouseResult.data, 'warehouse')
+  const warehouseAssets = shapeAssets(warehouseSchema, 'warehouse')
   const writebackTableName = 'retool_hackathon.sandbox.metadata_explorer_writeback_test'
-  const hasWritebackTable = lakehouseWritebackResult.data.length > 0
+  const hasWritebackTable = writebackTables.length > 0
   if (hasWritebackTable && !warehouseAssets.some((asset) => asset.fullName === writebackTableName)) {
     warehouseAssets.push({
       id: `warehouse:${writebackTableName}`,
@@ -117,8 +181,8 @@ export default async function (_req: { params: Params; user: User }) {
       ],
     })
   }
-  const lakebaseAssets = shapeAssets(lakebaseResult.data, 'lakebase')
-  const populatedLakebaseAssets: Asset[] = lakebaseMetadataResult.data.map((record) => {
+  const lakebaseAssets = shapeAssets(lakebaseSchema, 'lakebase')
+  const populatedLakebaseAssets: Asset[] = lakebaseMetadata.map((record) => {
     const key = record.name.replace(/^metadata:/, '')
     return {
       id: `lakebase-metadata:${record.id}`,
@@ -143,7 +207,7 @@ export default async function (_req: { params: Params; user: User }) {
       warehouseTables: featuredWarehouseAssets.length,
       lakehouseWritebackReady: hasWritebackTable,
       lakebaseTables: lakebaseAssets.length,
-      lakebaseMetadataRecords: lakebaseMetadataResult.data.length,
+      lakebaseMetadataRecords: lakebaseMetadata.length,
       genieSpaces: 2,
       connectedSources: 4,
     },

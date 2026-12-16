@@ -1,0 +1,230 @@
+FINTECH OPERATIONS PLATFORM — DATA GAP ANALYSIS
+Environment reviewed: production
+Review scope: connected data/resources and existing backend usage only
+
+SUMMARY
+The current application is a metadata explorer backed primarily by Databricks SQL Warehouse and Lakebase. The production Databricks catalog contains strong account/customer-health data that can support much of the Organization Dashboard and part of the Risk Dashboard. It does not contain tenant-linked subscription, payment transaction, or organization-admin security records sufficient for the requested operational pages.
+
+AVAILABLE RESOURCE MATCHES
+- Databricks SQL Warehouse: sqlWarehouseSpPat / lakehouse (production)
+- Databricks Lakebase: lakebaseBasicAuth (production)
+- Anthropic: anthropic (production), suitable for on-demand risk summaries
+- Retool Database: connected but currently has no tables
+- Existing Lakebase table test.playing_with_lakebase is metadata/demo data only and does not match this platform.
+
+MATCH MATRIX
+
+1. Organization Dashboard — STRONG MATCH WITH FIELD MAPPING
+Preferred source: retool_hackathon.salesforce.accounts
+Mapping:
+- organization ID -> account_id STRING
+- organization name -> account_name STRING
+- status -> customer_status STRING
+- industry -> industry STRING
+- created date -> created_date DATE
+Additional useful fields include account_tier, segment, region, country, city, website, domain, employees, annual_revenue_usd, customer_since, cloud_provider, and owner IDs.
+
+Another table named retool_hackathon.crunchbase.organizations exists, but it is enrichment data rather than the best operational organization master. It has account_id and organization_name, but lacks the requested status, industry, and created-date fields.
+
+Conclusion: no new organization table is required if salesforce.accounts is accepted as the organization master and account_id is treated as organization_id. A semantic view may be useful, but is not required data.
+
+2. Risk Dashboard — PARTIAL/STRONG ANALYTICAL MATCH, NORMALIZED FLAG RECORDS MISSING
+Closest source: retool_hackathon.gold.account_health
+Available fields include account_id, account_name, health_score, health_band, risk_reasons, and boolean flags for support pain, champion departure, consumption decline, renewal due, underconsumption, overrun, no recent engagement, and use-case risk. Severity can be derived from health_band/health_score, and recommended actions can be supplemented from retool_hackathon.gold.next_best_actions.
+
+Gap: the requested risk_flags entity is not present as a normalized one-row-per-flag table. The current wide account_health record does not provide a durable flag ID, explicit per-flag severity, metadata payload, lifecycle status, detection time, or resolution/audit fields.
+
+Anthropic availability: the connected anthropic resource can generate each risk summary on demand. AI-generated text does not need to be persisted unless audit/history requirements are added.
+
+3. Subscription Management — PARTIAL PRODUCT MATCH; SUBSCRIPTIONS MISSING
+Closest sources:
+- retool_hackathon.gold.product_whitespace: account_id, account_name, product, adopted, fit_score, recommended_pitch
+- retool_hackathon.usage.workspaces: account_id, pricing_tier, status, created_date
+
+These can help identify product adoption/whitespace, but neither represents an organization subscription. Missing fields include subscription ID, product identity constrained to the seven products, plan tier, subscription status, start/current-period dates, trial end, renewal/cancellation dates, and a reliable organization-product relationship.
+
+4. Transaction Explorer — MISSING
+Sample datasets contain payments/transactions:
+- samples.wanderbricks.payments
+- samples.bakehouse.sales_transactions
+
+They are unrelated sample-domain data and have no compatible account_id/organization relationship. They must not be treated as fintech customer transactions. A production transaction table with organization linkage, counterparty, amount/currency, method, status, and timestamps is missing.
+
+5. Admin Security Audit — MISSING
+Existing retool_hackathon.salesforce.users describes internal Salesforce staff and has no organization/account link, MFA state, last-login timestamp, primary-admin marker, or tenant-admin lifecycle state.
+
+retool_hackathon.salesforce.contacts has account_id and contact identity fields, but it does not represent authenticated admins and also lacks MFA, login, owner-role, and primary-admin fields.
+
+A tenant-linked organization_admins table is required.
+
+MISSING SCHEMAS
+The following are logical schemas required to close the gaps. Types are expressed in Databricks SQL style because the requested subscription, transaction, and admin data is expected in Databricks.
+
+A. risk_flags
+Purpose: normalized, auditable one-row-per-risk signal records.
+
+risk_flags (
+  risk_flag_id       STRING      NOT NULL,  -- primary/business key
+  account_id         STRING      NOT NULL,  -- joins salesforce.accounts.account_id
+  flag_type          STRING      NOT NULL,
+  severity           STRING      NOT NULL,  -- critical, high, medium, low
+  status             STRING      NOT NULL,  -- open, acknowledged, resolved, dismissed
+  title              STRING,
+  description        STRING,
+  metadata           MAP<STRING, STRING>,
+  source_system      STRING,
+  detected_at        TIMESTAMP   NOT NULL,
+  updated_at         TIMESTAMP   NOT NULL,
+  resolved_at        TIMESTAMP,
+  resolution_note    STRING
+)
+
+Recommended rules:
+- risk_flag_id unique
+- account_id required and valid against the organization master
+- severity restricted to critical/high/medium/low
+- status restricted to open/acknowledged/resolved/dismissed
+- Optimize common reads by account_id, status, severity, detected_at
+
+Possible initial derivation: unpivot the boolean flags in gold.account_health into this schema. This is only a derived starting point; durable lifecycle fields require a source-of-record process.
+
+B. products
+Purpose: authoritative list of exactly seven products and stable matrix columns.
+
+products (
+  product_id          STRING      NOT NULL,
+  product_code        STRING      NOT NULL,
+  product_name        STRING      NOT NULL,
+  display_order       INT         NOT NULL,
+  is_active           BOOLEAN     NOT NULL,
+  created_at          TIMESTAMP   NOT NULL,
+  updated_at          TIMESTAMP   NOT NULL
+)
+
+Recommended rules:
+- product_id unique
+- product_code unique
+- seven active product rows for the requested matrix
+
+C. subscriptions
+Purpose: organization/product plan and lifecycle facts.
+
+subscriptions (
+  subscription_id       STRING      NOT NULL,
+  account_id             STRING      NOT NULL,  -- joins salesforce.accounts.account_id
+  product_id             STRING      NOT NULL,  -- joins products.product_id
+  plan_tier              STRING      NOT NULL,  -- Basic, Pro, Enterprise, etc.
+  status                 STRING      NOT NULL,  -- trialing, active, past_due, canceled, paused
+  quantity               INT,
+  currency               STRING,
+  recurring_amount       DECIMAL(18,2),
+  billing_interval       STRING,               -- monthly, annual, etc.
+  started_at             TIMESTAMP   NOT NULL,
+  current_period_start   TIMESTAMP,
+  current_period_end     TIMESTAMP,
+  trial_end_at           TIMESTAMP,
+  cancel_at              TIMESTAMP,
+  canceled_at            TIMESTAMP,
+  ended_at               TIMESTAMP,
+  created_at             TIMESTAMP   NOT NULL,
+  updated_at             TIMESTAMP   NOT NULL
+)
+
+Recommended rules:
+- subscription_id unique
+- account_id and product_id required
+- status restricted to an agreed lifecycle vocabulary
+- At most one current subscription per account_id/product_id unless multiple seats/contracts are explicitly supported
+- Optimize/filter by account_id, product_id, status, trial_end_at, current_period_end
+
+D. transactions
+Purpose: global cross-organization payment operations search.
+
+transactions (
+  transaction_id       STRING        NOT NULL,
+  account_id           STRING        NOT NULL,  -- joins salesforce.accounts.account_id
+  external_reference   STRING,
+  transaction_type     STRING,                  -- payment, refund, payout, transfer, etc.
+  counterparty_id       STRING,
+  counterparty_name     STRING,
+  amount                DECIMAL(18,2) NOT NULL,
+  currency              STRING        NOT NULL,
+  payment_method        STRING,
+  status                STRING        NOT NULL,  -- pending, succeeded, failed, reversed, canceled
+  failure_code          STRING,
+  failure_reason        STRING,
+  reversed_transaction_id STRING,
+  occurred_at           TIMESTAMP     NOT NULL,
+  settled_at            TIMESTAMP,
+  created_at            TIMESTAMP     NOT NULL,
+  updated_at            TIMESTAMP     NOT NULL,
+  metadata              MAP<STRING, STRING>
+)
+
+Recommended rules:
+- transaction_id unique
+- account_id required and valid against the organization master
+- amount stored as fixed-precision decimal, never floating point
+- currency stored as an ISO 4217 code
+- status vocabulary must explicitly include failed and reversed
+- Optimize common searches by account_id, occurred_at, status, payment_method, counterparty_name, and amount
+
+E. organization_admins
+Purpose: organization-scoped identities and security posture inputs.
+
+organization_admins (
+  admin_id              STRING      NOT NULL,
+  account_id            STRING      NOT NULL,  -- joins salesforce.accounts.account_id
+  email                 STRING      NOT NULL,
+  full_name             STRING,
+  role                  STRING      NOT NULL,  -- owner, admin, etc.
+  is_primary_admin      BOOLEAN     NOT NULL,
+  mfa_enabled           BOOLEAN     NOT NULL,
+  status                STRING      NOT NULL,  -- active, invited, suspended, deactivated
+  last_login_at         TIMESTAMP,
+  invited_at            TIMESTAMP,
+  activated_at          TIMESTAMP,
+  deactivated_at        TIMESTAMP,
+  created_at            TIMESTAMP   NOT NULL,
+  updated_at            TIMESTAMP   NOT NULL
+)
+
+Recommended rules:
+- admin_id unique
+- email normalized for comparison
+- account_id required and valid against the organization master
+- At most one primary admin per organization unless business rules say otherwise
+- Owner absence must be calculated per organization, including organizations with zero admin rows
+- A stale account is an active admin whose last_login_at is older than 90 days; define whether a null last_login_at also counts as stale
+- Optimize common reviews by account_id, status, role, mfa_enabled, is_primary_admin, last_login_at
+
+DERIVED SECURITY POSTURE (NO ADDITIONAL TABLE REQUIRED)
+The requested posture can be calculated from organization_admins joined to salesforce.accounts. A suggested transparent scoring model is:
+- +3: no active owner exists
+- +3: primary admin has MFA disabled
+- +2 per active admin with MFA disabled
+- +1 per active admin stale for 90+ days
+
+Store this score only if historical snapshots/trending are required. If history is required, add:
+
+organization_security_posture_snapshots (
+  snapshot_date         DATE        NOT NULL,
+  account_id            STRING      NOT NULL,
+  posture_score         INT         NOT NULL,
+  issue_count           INT         NOT NULL,
+  no_owner_issue        BOOLEAN     NOT NULL,
+  primary_mfa_issue     BOOLEAN     NOT NULL,
+  mfa_disabled_count    INT         NOT NULL,
+  stale_admin_count     INT         NOT NULL,
+  calculated_at         TIMESTAMP   NOT NULL
+)
+
+JOIN STANDARD
+Use retool_hackathon.salesforce.accounts.account_id as the canonical organization key across all new schemas. The prompt uses “org”; current warehouse data uses “account.” A consistent semantic alias of organization_id may be exposed to the application, but the physical joins must use a single stable key.
+
+IMPORTANT DATA QUALITY REQUIREMENTS
+- Confirm that account_id is unique and non-null in the organization master before building child joins.
+- Do not join the unrelated sample payment/user datasets into production customer records.
+- Define controlled vocabularies for risk severity/status, subscription status, transaction status, admin status, and admin role.
+- Preserve transaction amounts as DECIMAL and retain currency on every monetary record.
+- Capture source timestamps and update timestamps so stale records and audit history can be explained.

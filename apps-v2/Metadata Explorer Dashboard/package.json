@@ -52,6 +52,21 @@
             "displayName": "Lakehouse",
             "type": "databricks"
           }
+        ],
+        "/backend/user.d.ts": [],
+        "/backend/users/getUsers.ts": [
+          {
+            "name": "d34a9e54-db77-4714-877f-d069e619a994",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/users/saveUser.ts": [
+          {
+            "name": "d34a9e54-db77-4714-877f-d069e619a994",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
         ]
       },
       "appIdentifier": "metadata-explorer-dashboard"
@@ -80,5 +95,8 @@
         }
       }
     }
+  },
+  "devDependencies": {
+    "vitest": "4.1.9"
   }
 }
