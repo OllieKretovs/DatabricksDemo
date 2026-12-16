@@ -1,0 +1,27 @@
+{
+  "type": "databricks",
+  "host": "emerging-emea-hackathons.cloud.databricks.com",
+  "port": "443",
+  "databaseName": "retool_hackathon",
+  "databaseUsername": "",
+  "databasePassword": "",
+  "description": "SQL WH S 1..2, used with sp-retool-hack, scoped to sql only",
+  "outboundRegion": null,
+  "ssl": false,
+  "editPrivilege": false,
+  "options": {
+    "api_key": "",
+    "httpPath": "/sql/1.0/warehouses/f08fe77d982de476",
+    "authentication": "apiKey",
+    "databaseSchema": "gold",
+    "connectionString": "",
+    "connectorVersion": "2",
+    "hideVersionDropdown": true,
+    "paramsFromConnectionString": []
+  },
+  "environment": "production",
+  "dynamicallyQueryable": false,
+  "uuid": "bbc3c2fb-1613-4005-98a6-bc8dce4a7e40",
+  "toolscriptVersion": "1.0.0",
+  "sfSymbols": ["lakehouse", "sqlWarehouseSpPat"]
+}
